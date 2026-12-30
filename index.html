@@ -44,6 +44,10 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 canvas{display:block;width:100%;height:auto;background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(40,20,90,.25)}
 #msg{min-height:1.4em;margin-top:10px;text-align:center;color:var(--pink);font-weight:700}
 footer{display:flex;justify-content:center;align-items:center;gap:14px;padding:12px 16px 28px;font:700 1.9rem Caveat,cursive;color:var(--pink)}footer img{width:84px;height:84px;border-radius:50%}
+/* bilgisayar: önizleme ekrana sığar ve kaydırırken yerinde kalır */
+@media(min-width:781px) and (hover:hover) and (pointer:fine){.pv{position:sticky;top:12px;align-self:start;max-width:min(520px,calc((100vh - 50px)*2/3 + 26px))}main{grid-template-areas:"w w" "a b" "c b" "f b"}main>footer{grid-area:f}}
+.pv.drop{border-color:var(--pink)}
+#perr{margin-top:8px;text-align:center;color:var(--pink);font-weight:700}
 </style>
 </head>
 <body>
@@ -51,10 +55,10 @@ footer{display:flex;justify-content:center;align-items:center;gap:14px;padding:1
 <div class="warn" id="warn" role="note" hidden><div><strong>Instagram içinden açtığınız için indirme engellenebilir.</strong><br>Sağ üstteki ⋯ menüsünden <b>“Tarayıcıda aç”</b> deyin ya da aşağıdaki düğmeyi kullanın.</div><a id="ob" href="#">Tarayıcıda aç</a></div>
 <section class="card" style="grid-area:a"><header><h1>Yılbaşı Çerçevem</h1><p class="s">Çerçeveni seç, fotoğrafını ekle, indir ✨</p></header>
 <h2><i>1</i>Çerçeveni seç</h2><div class="gal" id="gal"></div>
-<h2><i>2</i>Fotoğrafını ekle</h2><label class="pick"><span id="phl">📷 Fotoğraf seç</span><input type="file" id="ph" accept="image/*"></label></section>
+<h2><i>2</i>Fotoğrafını ekle</h2><label class="pick"><span id="phl">📷 Fotoğraf seç</span><input type="file" id="ph" accept="image/*"></label><div id="perr" role="status"></div></section>
 <section class="pv"><canvas id="cv" width="1024" height="1536" aria-label="Çerçeve önizleme"></canvas></section>
 <section class="card" style="grid-area:c"><h2 style="margin-top:0"><i>3</i>Ayarla ve indir</h2>
-<p class="s">Fotoğrafı tek parmakla kaydırın, iki parmakla yakınlaştırıp uzaklaştırın.</p>
+<p class="s"><b>Telefonda:</b> tek parmakla kaydırın, iki parmakla yakınlaştırın.<br><b>Bilgisayarda:</b> fareyle sürükleyin, tekerlekle yakınlaştırın.</p>
 <label class="l" for="zm">Yakınlaştır / uzaklaştır</label><input type="range" id="zm" min="-100" max="180" value="0">
 <div class="row"><button class="btn sec" id="rs" type="button">Ortala</button><button class="btn sec" id="rm" type="button">Fotoğrafı kaldır</button></div>
 <div class="row"><button class="btn" id="djpg" type="button">JPG indir</button><button class="btn" id="dpdf" type="button">PDF indir</button></div>
@@ -91,9 +95,17 @@ frames.forEach((f,i)=>{const b=document.createElement('button');b.type='button';
   b.onclick=()=>{cur=i;[...$('gal').children].forEach((c,j)=>c.classList.toggle('on',j===i));ox=oy=0;draw()};$('gal').append(b)});
 function reset(){zoom=1;ox=oy=0;$('zm').value=0;draw()}
 $('ph').onclick=e=>{e.target.value=''};
-$('ph').onchange=e=>{const f=e.target.files[0];if(!f)return;$('msg').textContent='Fotoğraf açılıyor…';const rd=new FileReader(),i=new Image();
-  i.onload=()=>{img=i;$('phl').textContent='📷 Fotoğrafı değiştir';$('msg').textContent='';reset();cv.scrollIntoView({behavior:'smooth',block:'nearest'})};
-  i.onerror=()=>{$('msg').textContent='Bu fotoğraf açılamadı. JPG veya PNG deneyin.'};rd.onload=()=>{i.src=rd.result};rd.onerror=i.onerror;rd.readAsDataURL(f)};
+function load(f){if(!f)return;const say=t=>{$('perr').textContent=t},rd=new FileReader(),i=new Image();
+  const fail=()=>say(/\.hei[cf]$/i.test(f.name)?'HEIC (iPhone) fotoğrafı bu tarayıcıda açılmıyor. JPG olarak kaydedip tekrar seçin.':'Bu fotoğraf açılamadı. JPG veya PNG deneyin.');
+  say('Fotoğraf açılıyor…');
+  i.onload=()=>{img=i;$('phl').textContent='📷 Fotoğrafı değiştir';say('');$('msg').textContent='';reset();cv.scrollIntoView({behavior:'smooth',block:'nearest'})};
+  i.onerror=fail;rd.onload=()=>{i.src=rd.result};rd.onerror=fail;rd.readAsDataURL(f)}
+$('ph').onchange=e=>load(e.target.files[0]);
+/* bilgisayarda fotoğraf sürükleyip bırakılabilir */
+const pv=document.querySelector('.pv');
+addEventListener('dragover',e=>{e.preventDefault();pv.classList.add('drop')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)pv.classList.remove('drop')});
+addEventListener('drop',e=>{e.preventDefault();pv.classList.remove('drop');load(e.dataTransfer.files[0])});
 $('rs').onclick=reset;
 $('rm').onclick=()=>{img=null;$('phl').textContent='📷 Fotoğraf seç';reset()};
 /* kaydırıcı: 100 birim = 2 kat */
@@ -149,6 +161,8 @@ function save(kind){
   setTimeout(()=>URL.revokeObjectURL(a.href),60000);m.textContent='İndirme başlatıldı.';
 }
 $('djpg').onclick=()=>save('jpg');$('dpdf').onclick=()=>save('pdf');
+/* bilgisayarda alt logo sol sütuna alınır: önizleme sayfa sonunda da tam görünür */
+if(matchMedia('(min-width:781px) and (hover:hover) and (pointer:fine)').matches)document.querySelector('main').append(document.querySelector('footer'));
 draw();
 (()=>{const ua=navigator.userAgent;if(!/Instagram/i.test(ua))return;$('warn').hidden=false;
   if(location.protocol!=='https:'||window.claude){$('ob').hidden=true;return}
